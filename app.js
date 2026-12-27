@@ -1,13 +1,13 @@
 // Клякса: библиотека мировой литературы. Без сервера: книги лежат в books.js, прочитанное хранит Телеграм.
 {
-const BOT = ''; // имя бота без @, когда он появится: тогда включится кнопка «Позвать друга»
+const BOT = 'KlyaksaApp'; // имя бота без @: нужно для кнопки «Позвать друга»
 const $app = document.getElementById('app');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 // корешок подстраивается под название: длинное слово делает его выше, много строк шире
-const fit = (b) => { const words = b.t.split(' '); b.h = Math.min(118, Math.max(b.h, Math.max(...words.map((x) => x.length)) * 7.4 + 18)); const per = (b.h - 18) / 7; let lines = 1, len = 0; for (const x of words) { if (len && len + 1 + x.length > per) { lines++; len = x.length; } else len += (len ? 1 : 0) + x.length; } b.w = Math.max(44, b.w, lines * 14 + 10); };
+const fit = (b) => { const words = b.t.replace(/-/g, '- ').split(' '), long = Math.max(...words.map((x) => x.length)); b.fs = Math.min(13, 90 / (long * .56)); const ch = b.fs * .56; b.h = Math.min(120, Math.max(b.h, long * ch + 28)); const per = (b.h - 26) / ch; let lines = 1, len = 0; for (const x of words) { if (len && len + 1 + x.length > per) { lines++; len = x.length; } else len += (len ? 1 : 0) + x.length; } b.w = Math.max(44, lines * 15 + 14); };
 const byId = Object.fromEntries(BOOKS.map((b) => [b.id, b]));
 const eraOf = Object.fromEntries(ERAS.map((e) => [e.k, e]));
-BOOKS.forEach((b, i) => { const p = eraOf[b.e].pal; [b.fill, b.ink] = p[(i * 3 + (i >> 2)) % p.length]; fit(b); });
+BOOKS.forEach((b, i) => { b.fill = STYLE[b.e].bk[(i * 3 + (i >> 2)) % 4]; fit(b); });
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const plural = (n, one, few, many) => { const a = n % 100, b = n % 10; return n + ' ' + (a > 10 && a < 15 ? many : b === 1 ? one : b > 1 && b < 5 ? few : many); };
 const kn = (n) => plural(n, 'книга', 'книги', 'книг'), knAcc = (n) => plural(n, 'книгу', 'книги', 'книг');
@@ -31,11 +31,13 @@ const save = () => { st.t = Date.now(); local.set(st); if (!cloudOk) return; cle
 
 /* ---------- Клякса ---------- */
 const STEPS = [0, 1, 5, 15, 30, 60, 100, 200, 350, 500];
-const GAIN = ['', 'откроются глаза', 'появятся руки и ноги', 'появятся шарф и книжка', 'появится пальто', 'появятся очки и сумка', 'появятся шляпа и трость', 'появится плащ из страниц', 'за ней потянется след из букв', 'она сядет писать свою книгу'];
-const NEWS = ['', 'У Кляксы открылись глаза!', 'У Кляксы выросли руки и ноги!', 'У Кляксы шарф и первая книжка!', 'У Кляксы новое пальто!', 'У Кляксы очки и сумка с книгами!', 'У Кляксы шляпа и трость!', 'У Кляксы плащ из страниц!', 'За Кляксой тянутся буквы!', 'Клякса пишет свою книгу!'];
+const GAIN = ['', 'откроются глаза', 'появятся руки и ноги', 'в руках будет книга', 'появится шарф', 'появятся золотые очки', 'появится винный плащ', 'в руке будет перо', 'над головой зажгутся золотые капли', 'она сядет на трон из книг'];
+const NEWS = ['', 'Клякса открыла глаза', 'Клякса встала на ноги', 'Клякса взяла книгу', 'У Кляксы шарф', 'У Кляксы золотые очки', 'У Кляксы винный плащ', 'У Кляксы перо', 'Над Кляксой золотые капли', 'Клякса на троне из книг'];
 const count = () => st.r.filter((x) => byId[x]).length + st.o.length;
 const stageOf = (n) => STEPS.filter((x) => n >= x).length - 1;
-const blot = (s, cls = '') => `<svg viewBox="-30 0 260 240" class="${cls}" aria-hidden="true">${BLOTS[s]}</svg>`;
+const blot = (s, cls = '', gaze) => `<svg viewBox="-122 -128 254 252" class="hero ${cls}" aria-hidden="true">${hero(s, gaze)}</svg>`;
+// фигура, у которой нижний край совпадает с полкой
+const stand = (s) => { const y = s > 7 ? -124 : s > 6 ? -114 : s > 1 ? -100 : FEET[s] - 200, x = s > 6 ? -92 : -80, w = s > 6 ? 222 : 184; return `<svg viewBox="${x} ${y} ${w} ${FEET[s] - y}" class="hero stand" preserveAspectRatio="xMidYMax meet" aria-hidden="true">${hero(s)}</svg>`; };
 const nextLine = (n) => { const s = stageOf(n), m = STEPS[s + 1]; return m ? 'Ещё ' + kn(m - n) + ', и ' + GAIN[s + 1] : 'Все облики собраны'; };
 
 /* ---------- экраны ---------- */
@@ -47,49 +49,48 @@ const leave = () => { { const p = past.pop(); if (p) [view, sheet] = p; else vie
 const X = '<svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 3l14 14M17 3L3 17" stroke="currentColor" stroke-width="2.5"/></svg>';
 const close = `<button class="x" data-do="back" aria-label="Назад">${X}</button>`;
 const isRead = (id) => st.r.includes(id);
-const cover = (b) => `<div class="cover" style="background:${b.fill};color:${b.ink}" aria-hidden="true">${esc(b.t)}</div>`;
+const cover = (b) => { const c = STYLE[b.e], on = isRead(b.id); return `<div class="cover" style="background:${on ? c.go : b.fill};color:${on ? c.gt : c.tx};--ln:${on ? c.gt : c.fo}" aria-hidden="true"><span>${esc(b.t)}</span></div>`; };
+const vars = (e) => { const c = STYLE[e]; return `--wall:${c.wall};--in:${c.in};--nav:${c.nav};--fo:${c.fo};--tx:${c.tx};--go:${c.go};--gt:${c.gt}`; };
 const answered = (q) => Object.keys(q.a).filter(isRead).length;
 
 const ownEra = (y) => y < 476 ? 'ant' : y < 1500 ? 'med' : y < 1620 ? 'ren' : y < 1801 ? 'enl' : y < 1901 ? 'nin' : 'xx';
-const SIDE = { ant: 'repeating-linear-gradient(#fff 0 10px,#c3c9d2 10px 13px,#e9ecf1 13px 119px,#c3c9d2 119px 122px,#fff 122px 132px)', med: 'repeating-linear-gradient(#5b5774 0 30px,#3c3950 30px 32px)', ren: 'linear-gradient(90deg,#d9b98c 0 8px,#a8562f 8px 16px,#d9b98c 16px)', enl: 'linear-gradient(90deg,#f7f2e4 0 10px,#d9a441 10px 13px,#f7f2e4 13px)', nin: 'linear-gradient(90deg,#6f331b 0 9px,#9c5231 9px 13px,#5d2915 13px)', xx: 'linear-gradient(90deg,#8c919c 0 4px,#4a505e 4px 20px,#8c919c 20px)' };
-const DECO = { ant: 'linear-gradient(rgba(0,0,0,.4) 0 5px,transparent 5px calc(100% - 5px),rgba(0,0,0,.4) calc(100% - 5px))', med: 'linear-gradient(transparent 6px,rgba(0,0,0,.4) 6px 9px,transparent 9px calc(100% - 9px),rgba(0,0,0,.4) calc(100% - 9px) calc(100% - 6px),transparent calc(100% - 6px))', nin: 'linear-gradient(transparent 4px,#f0d48a 4px 6px,transparent 6px calc(100% - 6px),#f0d48a calc(100% - 6px) calc(100% - 4px),transparent calc(100% - 4px))' };
-DECO.ren = DECO.med; DECO.enl = DECO.nin; DECO.xx = 'none';
-const ME = { ant: [61, 44], med: [52, 48], ren: [50, 66], enl: [47, 64], nin: [54, 62], xx: [50, 68] };
-const spine = (b, hot) => { const on = isRead(b.id), r = b.e === 'ant' ? ';border-radius:11px' : '';
-  return `<div class="slot"><button class="bk${on ? ' on' : ''}${!on && st.w.includes(b.id) ? ' want' : ''}${hot && hot[b.id] ? ' hot' : ''}" data-do="book" data-id="${b.id}" aria-label="${esc(b.t)}, ${esc(b.a)}, ${on ? 'прочитано' : 'не прочитано'}" style="width:${Math.max(44, b.w)}px;height:${b.h}px${r}${on ? `;color:${b.ink};background:${DECO[b.e]},linear-gradient(90deg,rgba(255,255,255,.26),transparent 28% 65%,rgba(0,0,0,.28)),${b.fill}` : ''}"><span>${esc(b.t)}</span></button></div>`; };
-const shelf = (name, wall, board, inner) => `<div class="shelf" style="background:${wall}"><h3>${esc(name)}</h3><div class="books"><div class="boards" aria-hidden="true">${`<i style="background:${board}"></i>`.repeat(14)}</div>${inner}</div></div>`;
+// после какой книги первой полки стоит Клякса; в Древнем мире она на карнизе
+const SPOT = { med: 3, ren: 2, enl: 4, nin: 3, xx: 2 };
+const spine = (b, hot) => { const on = isRead(b.id);
+  return `<div class="slot"><button class="bk${on ? ' on' : ''}${!on && st.w.includes(b.id) ? ' want' : ''}${hot && hot[b.id] ? ' hot' : ''}" data-do="book" data-id="${b.id}" aria-label="${esc(b.t)}, ${esc(b.a)}, ${on ? 'прочитано' : 'не прочитано'}" style="width:${b.w}px;height:${b.h}px;font-size:${b.fs.toFixed(1)}px${on ? '' : ';background-color:' + b.fill}"><span>${esc(b.t)}</span></button></div>`; };
+const shelf = (name, n, o, inner) => `<div class="shelf"><div class="books">${inner}</div><i class="orn" style="${o}"></i><h3><span>${esc(name)}</span><i>${n}</i></h3></div>`;
 const shelves = () => {
-  const n = count(), hot = lit && ASKS.find((q) => q.id === lit).a;
+  const n = count(), s0 = stageOf(n), hot = lit && ASKS.find((q) => q.id === lit).a, me = `<button class="me" data-do="blot" aria-label="Клякса, ${kn(n)}">${stand(s0)}</button>`;
   return `<div class="strip" role="group" aria-label="Периоды">${ERAS.map((e, i) => `<button data-do="era" data-i="${i}" aria-pressed="${i === era}">${e.name}</button>`).join('')}</div>
   <main><div class="walk${lit ? ' lit' : ''}" id="walk">${ERAS.map((e) => {
-    const all = BOOKS.filter((b) => b.e === e.k), own = st.o.map((o, i) => ({ ...o, i })).filter((o) => ownEra(o.y) === e.k), [x, y] = ME[e.k];
-    return `<section class="era" id="era-${e.k}" aria-label="${e.name}" style="background:${e.wall}"><div class="head"><svg viewBox="0 0 390 164" preserveAspectRatio="xMidYMax slice" aria-hidden="true">${HEADS[e.k]}</svg><div><h2>${e.name}</h2><p>${e.dates}</p><p><b>Прочитано ${all.filter((b) => isRead(b.id)).length + own.length} из ${all.length + own.length}</b></p></div>
-      <button class="me" data-do="blot" aria-label="Клякса, ${kn(n)}" style="left:${x}%;top:${y}px">${blot(stageOf(n))}</button></div>
-      <div class="case" style="--side:${SIDE[e.k]}">${own.length ? shelf('Твои книги', '#26233f', 'linear-gradient(#f7a899,#d9705c)', own.map((o) => { const p = e.pal[o.i % 4]; return `<div class="slot"><button class="bk on" data-do="mine" aria-label="${esc(o.t)}, твоя книга" style="width:50px;height:104px;color:${p[1]};background:${p[0]}"><span>${esc(o.t.slice(0, 44))}</span></button></div>`; }).join('')) : ''}
-      ${e.shelves.map((s, i) => shelf(s.name, s.back, s.board, all.filter((b) => b.s === i).map((b) => spine(b, hot)).join(''))).join('')}</div></section>`; }).join('')}</div></main>
-  ${lit ? `<div class="litbar"><b>${esc(ASKS.find((q) => q.id === lit).q)}</b><button data-do="ask" data-id="${lit}" class="btn" style="width:auto;font-size:15px">Ответы</button><button data-do="unlit" aria-label="Убрать подсветку">${X}</button></div>` : ''}`;
+    const all = BOOKS.filter((b) => b.e === e.k), own = st.o.map((o, i) => ({ ...o, i })).filter((o) => ownEra(o.y) === e.k), [h, art, up] = TOPS[e.k];
+    return `<section class="era e-${e.k}" id="era-${e.k}" aria-label="${e.name}" style="${vars(e.k)}"><div class="head"><h2>${e.name}</h2><p>${e.dates}</p></div>
+      <div class="roof" style="height:${h}px"><svg viewBox="0 0 350 ${h}" preserveAspectRatio="none" aria-hidden="true">${art}</svg>${e.k === 'med' ? ROSE : ''}<b style="bottom:${up}px"><span class="sr">Прочитано </span>${all.filter((b) => isRead(b.id)).length + own.length} из ${all.length + own.length}</b>${e.k === 'ant' ? me : ''}</div>
+      <div class="case">${own.length ? shelf('Твои книги', own.length, orn('nin', 0), own.map((o) => `<div class="slot"><button class="bk on" data-do="mine" aria-label="${esc(o.t)}, твоя книга" style="width:52px;height:112px;font-size:12px"><span>${esc(o.t.slice(0, 40))}</span></button></div>`).join('')) : ''}
+      ${e.shelves.map((s, i) => { const l = all.filter((b) => b.s === i), cells = l.map((b) => spine(b, hot)); if (!i && SPOT[e.k] !== undefined) cells.splice(SPOT[e.k], 0, `<div class="slot">${me}</div>`); return shelf(s.name, l.filter((b) => isRead(b.id)).length + ' из ' + l.length, orn(e.k, i), cells.join('')); }).join('')}</div></section>`; }).join('')}</div></main>
+  ${lit ? `<div class="litbar"><b>${esc(ASKS.find((q) => q.id === lit).q)}</b><button data-do="ask" data-id="${lit}">Ответы</button><button data-do="unlit" aria-label="Убрать подсветку">${X}</button></div>` : ''}`;
 };
-const asksList = () => `<main><div class="page gold"><h1>Что тебя сейчас волнует?</h1><p style="margin:8px 0 18px">Книги отвечают на один вопрос по-разному. Выбери свой.</p><button class="btn" style="margin-bottom:18px" data-do="quiz">${st.q.length ? 'Пройти анкету ещё раз' : 'Не знаю, с чего начать'}</button><div class="qlist">${ASKS.map((q) => `<button data-do="ask" data-id="${q.id}"><span>${esc(q.q)}</span><i>${answered(q)} из ${Object.keys(q.a).length}</i></button>`).join('')}</div></div></main>`;
+const asksList = () => `<main><div class="page"><h1>Что тебя сейчас волнует?</h1><p style="margin:8px 0 18px">Книги отвечают на один вопрос по-разному. Выбери свой.</p><button class="btn" style="margin-bottom:18px" data-do="quiz">${st.q.length ? 'Пройти анкету ещё раз' : 'Не знаю, с чего начать'}</button><div class="qlist">${ASKS.map((q) => `<button data-do="ask" data-id="${q.id}"><span>${esc(q.q)}</span><i>${answered(q)} из ${Object.keys(q.a).length}</i></button>`).join('')}</div></div></main>`;
 const ask = () => { const q = ASKS.find((x) => x.id === view.id), list = BOOKS.filter((b) => q.a[b.id]);
-  return `<main><div class="page gold">${close}<h1>${esc(q.q)}</h1><p style="margin-top:8px">Ты знаешь ${answered(q)} из ${plural(list.length, 'ответа', 'ответов', 'ответов')}.</p><div class="line">${list.map((b) => `<button class="ans" data-do="book" data-id="${b.id}" style="background:${eraOf[b.e].wall}"><i style="${isRead(b.id) ? 'background:' + b.fill : 'box-shadow:inset 0 0 0 1px rgba(255,255,255,.7)'}"></i><span><h2>${esc(b.t)}</h2><small>${esc(b.a.charAt(0).toUpperCase() + b.a.slice(1))}. ${isRead(b.id) ? 'Прочитано' : 'Ещё не прочитано'}</small>${esc(q.a[b.id])}</span></button>`).join('')}</div>
+  return `<main><div class="page">${close}<h1>${esc(q.q)}</h1><p style="margin-top:8px">Ты знаешь ${answered(q)} из ${plural(list.length, 'ответа', 'ответов', 'ответов')}.</p><div class="line">${list.map((b) => `<button class="ans" data-do="book" data-id="${b.id}" style="${vars(b.e)}"><i class="${isRead(b.id) ? 'd' : ''}"></i><span><h2>${esc(b.t)}</h2><small>${esc(b.a.charAt(0).toUpperCase() + b.a.slice(1))}. ${isRead(b.id) ? 'Прочитано' : 'Ещё не прочитано'}</small>${esc(q.a[b.id])}</span></button>`).join('')}</div>
   <button class="btn" data-do="light" data-id="${q.id}">Показать на полках</button></div></main>`; };
 const blotView = () => { const n = count(), s = stageOf(n), v = look ?? s, m = STEPS[s + 1];
-  return `<main><div class="stage pink"><div class="say"><h1>${v === s ? 'Твоя Клякса' : v > s ? 'Будет на ' + STEPS[v] : 'Была на ' + STEPS[v]}</h1><p style="margin-top:6px">${v === s ? (n ? 'Впитала ' + knAcc(n) + '. С каждой новой её будто дописывают.' : 'Пока просто капля чернил. Отметь первую прочитанную книгу, и она откроет глаза.') : v > s ? 'До этого облика ' + kn(STEPS[v] - n) + '.' : 'Этот облик уже пройден.'}</p></div>
-  <div class="scene">${blot(v)}</div><div class="prog"><div style="display:flex;justify-content:space-between;gap:12px" class="small"><span>${nextLine(n)}</span><span>${m ? n + ' / ' + m : n}</span></div><div class="bar"><i style="width:${m ? Math.round(100 * (n - STEPS[s]) / (m - STEPS[s])) : 100}%"></i></div>
-  <div class="looks">${STEPS.map((c, i) => `<button data-do="look" data-i="${i}" aria-pressed="${i === v}" class="${i > s ? 'f' : ''}" aria-label="Облик на ${kn(c)}">${blot(i)}${c}</button>`).join('')}</div><button class="btn y" data-do="share">Картинка для друзей</button></div></div></main>`; };
+  return `<main><div class="stage"><div class="say"><h1>${v === s ? (n ? 'Прочитано ' + n : 'Чистая капля') : v > s ? 'Облик на ' + STEPS[v] : 'Уже пройден'}</h1><p>${v === s ? (n ? nextLine(n) : 'Отметь первую прочитанную книгу, и она откроет глаза') : v > s ? 'До него ещё ' + kn(STEPS[v] - n) : 'Такой Клякса была на ' + STEPS[v]}</p></div>
+  <div class="scene">${blot(v, 'live')}</div><div class="prog"><div class="bar"><i style="width:${m ? Math.max(2, Math.round(100 * (n - STEPS[s]) / (m - STEPS[s]))) : 100}%"></i></div>
+  <div class="looks">${STEPS.map((c, i) => `<button data-do="look" data-i="${i}" aria-pressed="${i === v}" class="${i > s ? 'f' : ''}" aria-label="Облик на ${kn(c)}">${blot(i)}${c}</button>`).join('')}</div><button class="btn" data-do="share">Картинка для друзей</button></div></div></main>`; };
 const mine = () => { const n = count();
   const gaps = ERAS.flatMap((e) => e.shelves.map((s, i) => { const l = BOOKS.filter((b) => b.e === e.k && b.s === i); return { e, s, l, d: l.filter((b) => isRead(b.id)).length }; })).filter((g) => g.d === 0).sort((a, b) => b.l.length - a.l.length);
   const g = n ? gaps[0] : null, in1 = g && byId[g.s.entry], want = st.w.map((x) => byId[x]).filter((b) => b && !isRead(b.id));
-  return `<main><div class="page light"><h1>Моё чтение</h1><p style="margin:6px 0 18px">${n ? 'Прочитано ' + knAcc(n) + '.' : 'Здесь появится твоя карта: какие периоды ты знаешь, а какие пропустил.'}</p>
+  return `<main><div class="page"><h1>Моё чтение</h1><p style="margin:6px 0 18px">${n ? 'Прочитано ' + knAcc(n) + '.' : 'Здесь появится твоя карта: какие периоды ты знаешь, а какие пропустил.'}</p>
   <div class="row" style="margin-bottom:20px"><button class="btn" data-do="mark">Отметить прочитанное</button><button class="btn o" data-do="add">Своя книга</button></div>
   <section class="fact"><h2>Периоды</h2><div class="bars">${ERAS.map((e) => { const l = BOOKS.filter((b) => b.e === e.k), d = l.filter((b) => isRead(b.id)).length; return `<div><span>${e.name}</span><b><i style="width:${100 * d / l.length}%"></i></b><span>${d} из ${l.length}</span></div>`; }).join('')}</div></section>
   ${g ? `<section class="fact"><h2>Пустая полка: ${esc(g.s.name)}, ${g.e.name}</h2><p style="margin-bottom:10px">Проще всего войти сюда через «${esc(in1.t)}». ${esc(in1.why)}</p><button class="btn" data-do="book" data-id="${in1.id}">Открыть книгу</button></section>` : ''}
   <section class="fact"><h2>Хочу прочитать</h2>${want.length ? `<div class="chips">${want.map((b) => `<button data-do="book" data-id="${b.id}">${esc(b.t)}</button>`).join('')}</div>` : '<p>Пока пусто. Анкета подберёт пять книг для начала.</p>'}<button class="btn o" style="margin-top:14px" data-do="quiz">${st.q.length ? 'Пройти анкету ещё раз' : 'Подобрать пять книг'}</button></section>
   ${st.o.length ? `<section class="fact"><h2>Твои книги</h2>${st.o.map((o, i) => `<div class="own"><span>${esc(o.t)}<br><small class="mute">${esc(o.a)}${o.a ? ', ' : ''}${o.y < 0 ? -o.y + ' до н. э.' : o.y}</small></span><button data-do="del" data-i="${i}">Убрать</button></div>`).join('')}</section>` : ''}
   <p class="small mute" style="margin-top:18px">${tg() ? (cloudOk ? 'Отметки хранит Телеграм, они есть на всех твоих устройствах.' : 'Сейчас отметки сохраняются только на этом телефоне.') : 'Отметки хранятся в этом браузере.'} Описания книг пишем сами и продолжаем сверять с источниками.</p></div></main>`; };
-const start = () => `<main><div class="page pink"><div style="height:210px;display:grid;place-items:center">${blot(stageOf(count()), 'hello').replace('<svg', '<svg style="height:210px"')}</div><h1 style="padding:0;font-size:38px">Это Клякса. Она растёт от прочитанных книг</h1><p style="margin:10px 0 8px">Перед тобой мировая литература, расставленная по периодам. С чего начнём?</p>
-  <button class="door gold" data-do="quiz"><h2>Хочу начать читать</h2>Шесть простых вопросов, и подберём пять книг.</button><button class="door night" data-do="mark"><h2>Я уже читаю</h2>Отметь прочитанное и посмотри, во что она вырастет.</button>
-  <button class="btn o" style="margin-top:12px" data-do="skip">Просто посмотреть полки</button></div></main>`;
+const start = () => `<main><div class="page hello"><div class="big">${blot(Math.max(1, stageOf(count())), 'live')}</div><h1>Это Клякса. Она растёт от прочитанных книг</h1><p style="margin:12px 0 20px">Перед тобой мировая литература, расставленная по периодам. С чего начнём?</p>
+  <button class="door" data-do="quiz"><h2>Хочу начать читать</h2>Шесть простых вопросов, и подберём пять книг</button><button class="door" data-do="mark"><h2>Я уже читаю</h2>Отметь прочитанное и посмотри, какой она станет</button>
+  <button class="btn o" style="margin-top:20px" data-do="skip">Просто посмотреть полки</button></div></main>`;
 
 /* ---------- анкета ---------- */
 const Q = [
@@ -108,16 +109,16 @@ const pickFive = (ans) => { const w = {}; ans.forEach((a, i) => { const o = Q[i]
   return res.map((x) => ({ id: x.b.id, best: x.best })); };
 const LEN = { s: 'Короткая, на несколько вечеров.', m: 'Среднего размера.', l: 'Большая, но читается легко.' };
 const shut = close.replace('data-do="back" aria-label="Назад"', 'data-do="leave" aria-label="Закрыть анкету"');
-const quizView = () => { if (quiz.res) return `<main><div class="page gold">${shut}<h1>Начни с этих пяти</h1><p style="margin:8px 0 16px">Они из разных периодов. Первая самая короткая и лёгкая.</p>${quiz.res.map(({ id, best }, i) => { const b = byId[id]; return `<button class="pick" data-do="book" data-id="${id}">${cover(b)}<span><h2>${esc(b.t)}</h2><small class="mute">${esc(b.a)}, ${eraOf[b.e].name}</small><p>${best ? 'Подходит тебе: ' + WHY[best] + '. ' : ''}${i === 0 ? 'Короткая, начни с неё.' : LEN[b.len]}</p></span></button>`; }).join('')}
+const quizView = () => { if (quiz.res) return `<main><div class="page">${shut}<h1>Начни с этих пяти</h1><p style="margin:8px 0 16px">Они из разных периодов. Первая самая короткая и лёгкая.</p>${quiz.res.map(({ id, best }, i) => { const b = byId[id]; return `<button class="pick" data-do="book" data-id="${id}">${cover(b)}<span><h2>${esc(b.t)}</h2><small class="mute">${esc(b.a)}, ${eraOf[b.e].name}</small><p>${best ? 'Подходит тебе: ' + WHY[best] + '. ' : ''}${i === 0 ? 'Короткая, начни с неё.' : LEN[b.len]}</p></span></button>`; }).join('')}
   <button class="btn" data-do="toshelf">Поставить закладки и пойти к полкам</button><button class="btn o" data-do="prev">Изменить ответы</button><button class="btn o" data-do="quiz">Пройти заново</button></div></main>`;
-  const i = quiz.i, q = Q[i]; return `<main><div class="page gold">${shut}<div class="steps" role="img" aria-label="Вопрос ${i + 1} из ${Q.length}">${Q.map((_, k) => `<i class="${k <= i ? 'd' : ''}"></i>`).join('')}</div><h1 style="padding:0">${q.q}</h1><div class="opts">${q.o.map((o, k) => `<button data-do="ans" data-i="${k}" aria-pressed="${quiz.a[i] === k}">${o[0]}</button>`).join('')}</div>${i ? '<button class="btn o" style="margin-top:22px" data-do="prev">Назад к прошлому вопросу</button>' : ''}</div></main>`; };
+  const i = quiz.i, q = Q[i]; return `<main><div class="page dark">${shut}<div class="steps" role="img" aria-label="Вопрос ${i + 1} из ${Q.length}">${Q.map((_, k) => `<i class="${k <= i ? 'd' : ''}"></i>`).join('')}</div><h1>${q.q}</h1><div class="opts">${q.o.map((o, k) => `<button data-do="ans" data-i="${k}" aria-pressed="${quiz.a[i] === k}">${o[0]}</button>`).join('')}</div>${i ? '<button class="btn o" style="margin-top:22px" data-do="prev">Назад к прошлому вопросу</button>' : ''}</div></main>`; };
 
 const norm = (s) => s.toLowerCase().replace(/ё/g, 'е');
 const markRows = () => { const f = norm(find.trim()); const out = ERAS.map((e) => { const l = BOOKS.filter((b) => b.e === e.k && (!f || norm(b.t + ' ' + b.a).includes(f))); return l.length ? `<h3>${e.name}</h3>${l.map((b) => `<button data-do="tick" data-id="${b.id}" aria-pressed="${isRead(b.id)}"><span>${esc(b.t)}<small>${esc(b.a)}</small></span><i>${isRead(b.id) ? '✓' : ''}</i></button>`).join('')}` : ''; }).join('');
   return out || `<p style="padding:18px 0">Такой книги у нас пока нет.</p><button class="btn" data-do="add" style="display:block;text-align:center">Добавить как свою</button>`; };
 const markFoot = () => `<button class="btn" data-do="done">Готово, ${kn(count())}</button>`;
-const mark = () => `<main><div class="page light" id="markpage">${close}<h1>Что ты уже читал?</h1><p style="margin:6px 0 12px">Отмечай подряд. Клякса подрастёт сразу.</p><input id="find" type="search" placeholder="Название или автор" aria-label="Найти книгу" value="${esc(find)}"><div class="marks" id="rows">${markRows()}</div></div><div class="foot" id="foot">${markFoot()}</div></main>`;
-const add = () => `<main><form class="page light" id="own">${close}<h1>Своя книга</h1><p style="margin:6px 0 8px">Она встанет в свой период по году, а Клякса её тоже впитает.</p><label for="ot">Название</label><input id="ot" maxlength="120" required value="${esc(find)}"><label for="oa">Автор</label><input id="oa" maxlength="80"><label for="oy">Год написания, можно примерно</label><input id="oy" inputmode="numeric" maxlength="4" required><label style="display:flex;align-items:center;gap:10px;font-weight:400;min-height:44px"><input id="ob" type="checkbox" style="width:24px;min-height:24px">До нашей эры</label><p id="oerr" role="alert" style="color:#a3161f;font-weight:700;margin-bottom:10px"></p><button class="btn">Поставить на полку</button></form></main>`;
+const mark = () => `<main><div class="page" id="markpage">${close}<h1>Что ты уже читал?</h1><p style="margin:6px 0 12px">Отмечай подряд. Клякса подрастёт сразу.</p><input id="find" type="search" placeholder="Название или автор" aria-label="Найти книгу" value="${esc(find)}"><div class="marks" id="rows">${markRows()}</div></div><div class="foot" id="foot">${markFoot()}</div></main>`;
+const add = () => `<main><form class="page" id="own">${close}<h1>Своя книга</h1><p style="margin:6px 0 8px">Она встанет в свой период по году, а Клякса её тоже впитает.</p><label for="ot">Название</label><input id="ot" maxlength="120" required value="${esc(find)}"><label for="oa">Автор</label><input id="oa" maxlength="80"><label for="oy">Год написания, можно примерно</label><input id="oy" inputmode="numeric" maxlength="4" required><label style="display:flex;align-items:center;gap:10px;min-height:44px"><input id="ob" type="checkbox" style="width:22px;min-height:22px;accent-color:#16172a">До нашей эры</label><p id="oerr" role="alert" class="err"></p><button class="btn">Поставить на полку</button></form></main>`;
 
 const bookSheet = () => { const b = byId[sheet], on = isRead(b.id), w = st.w.includes(b.id), qs = ASKS.filter((q) => q.a[b.id]), from = LINKS.filter((l) => l[1] === b.id).map((l) => byId[l[0]]), to = LINKS.filter((l) => l[0] === b.id).map((l) => byId[l[1]]);
   const chips = (h, l) => l.length ? `<div><b class="small">${h}</b><div class="chips">${l.map((x) => `<button data-do="hop" data-id="${x.id}">${esc(x.t)}</button>`).join('')}</div></div>` : '';
@@ -126,32 +127,33 @@ const bookSheet = () => { const b = byId[sheet], on = isRead(b.id), w = st.w.inc
   <div class="row"><button class="btn${on ? ' o' : ''}" data-do="read" data-id="${b.id}">${on ? 'Снять отметку' : 'Я это прочитал'}</button>${on ? '' : `<button class="btn o" data-do="want" data-id="${b.id}">${w ? 'Убрать закладку' : 'Хочу прочитать'}</button>`}</div></div>`; };
 
 /* ---------- картинка ---------- */
-const shareView = () => `<main><div class="page night">${close}<h1>Картинка для друзей</h1>${view.url ? `<img class="shot" src="${view.url}" alt="Моя Клякса впитала ${knAcc(count())}"><p style="text-align:center;margin-bottom:14px">Нажми на картинку и подержи, чтобы сохранить или переслать.</p><button class="btn y" data-do="send">Отправить</button>` : '<p style="padding:40px 0">Рисую…</p>'}${BOT ? '<button class="btn o" data-do="invite">Позвать друга</button>' : ''}</div></main>`;
+const shareView = () => `<main><div class="page">${close}<h1>Картинка для друзей</h1>${view.url ? `<img class="shot" src="${view.url}" alt="Моя Клякса впитала ${knAcc(count())}"><p style="text-align:center;margin-bottom:14px">Нажми на картинку и подержи, чтобы сохранить или переслать.</p><button class="btn" data-do="send">Отправить</button>` : '<p style="padding:40px 0">Рисую…</p>'}${BOT ? '<button class="btn o" data-do="invite">Позвать друга</button>' : ''}</div></main>`;
 let shot = null;
 const makeShot = async () => { const W = 1080, H = 1350, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'), n = count();
-  try { await Promise.race([document.fonts.load('80px Forum', 'Кл'), new Promise((r) => setTimeout(r, 1500))]); } catch (e) {}
-  g.fillStyle = '#f7a899'; g.fillRect(0, 0, W, H); g.fillStyle = '#d9705c'; g.fillRect(0, 890, W, H - 890);
-  g.fillStyle = '#1d1a1c'; g.font = '92px Forum, Georgia, serif'; g.fillText('Моя Клякса', 70, 130); g.fillText(n ? 'впитала ' + knAcc(n) : 'ждёт первую книгу', 70, 228);
-  const img = new Image(); await new Promise((ok, no) => { img.onload = ok; img.onerror = no; img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="-30 0 260 240" width="780" height="720">${BLOTS[stageOf(n)]}</svg>`); }); g.drawImage(img, 150, 232, 758, 700);
-  const cw = 148, gap = 14, x0 = (W - cw * 6 - gap * 5) / 2; ERAS.forEach((e, ei) => { const x = x0 + ei * (cw + gap), y = 970; g.fillStyle = e.wall; g.fillRect(x, y, cw, 270); const list = BOOKS.filter((b) => b.e === e.k), per = Math.ceil(list.length / 4);
-    list.forEach((b, i) => { const r = Math.floor(i / per), bw = (cw - 16) / per, h = b.h * .44; g.fillStyle = isRead(b.id) ? b.fill : 'rgba(255,255,255,.2)'; g.fillRect(x + 8 + (i % per) * bw, y + 60 + r * 66 - h, bw - 2, h); });
-    g.fillStyle = e.edge; for (let r = 0; r < 4; r++) g.fillRect(x, y + 60 + r * 66, cw, 6); });
-  g.fillStyle = '#1d1a1c'; g.font = '700 40px "PT Sans", Arial, sans-serif'; g.fillText('А твоя в каком облике?' + (BOT ? '  t.me/' + BOT : ''), x0, 1306);
+  try { await Promise.race([Promise.all([document.fonts.load('80px Prata', 'Кл3'), document.fonts.load('40px Jost', 'Кл3')]), new Promise((r) => setTimeout(r, 1500))]); } catch (e) {}
+  const ink = '#16172a'; g.fillStyle = '#e6e8ea'; g.fillRect(0, 0, W, H); g.fillStyle = ink; g.textAlign = 'center'; g.font = '84px Prata, Georgia, serif'; g.fillText('Моя Клякса', W / 2, 150); g.fillText(n ? 'впитала ' + knAcc(n) : 'ждёт первую книгу', W / 2, 256);
+  const img = new Image(); await new Promise((ok, no) => { img.onload = ok; img.onerror = no; img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="-122 -128 254 252" width="762" height="756">${hero(stageOf(n))}</svg>`); }); g.drawImage(img, W / 2 - 319, 296, 625, 620);
+  const cw = 146, gap = 14, x0 = (W - cw * 6 - gap * 5) / 2; ERAS.forEach((e, ei) => { const c = STYLE[e.k], x = x0 + ei * (cw + gap), y = 960; g.fillStyle = c.in; g.fillRect(x, y, cw, 250); g.strokeStyle = c.fo; g.lineWidth = 2; g.strokeRect(x + 1, y + 1, cw - 2, 248); const list = BOOKS.filter((b) => b.e === e.k), per = Math.ceil(list.length / 4), bw = (cw - 20) / per;
+    list.forEach((b, i) => { const r = Math.floor(i / per), h = b.h * .4; g.fillStyle = isRead(b.id) ? c.go : b.fill; g.fillRect(x + 10 + (i % per) * bw, y + 62 + r * 58 - h, Math.max(1, bw - 1), h); });
+    g.fillStyle = c.fo; for (let r = 0; r < 4; r++) g.fillRect(x + 10, y + 62 + r * 58, cw - 20, 2); });
+  g.fillStyle = ink; g.font = '38px Jost, Arial, sans-serif'; g.fillText('А твоя в каком облике?' + (BOT ? '  t.me/' + BOT : ''), W / 2, 1288);
   shot = await new Promise((r) => c.toBlob(r, 'image/png')); return URL.createObjectURL(shot); };
 
 /* ---------- рисование ---------- */
-const NAV = [['shelves', 'Полки', 'M3 3h4v14H3zM9 5h4v12H9zM15 3l4 1-3 13-4-1zM2 20h18'], ['asks', 'Вопросы', 'M7 7a4 4 0 1 1 5 4c-1 .5-1 1-1 3M11 18v1'], ['blot', 'Клякса', 'M11 2c1 5 7 6 7 12a7 7 0 0 1-14 0c0-6 6-7 7-12z'], ['mine', 'Моё чтение', 'M3 18V9M8 18V4M13 18v-7M18 18V6']];
+const NAV = [['shelves', 'Полки'], ['asks', 'Вопросы'], ['blot', 'Клякса'], ['mine', 'Моё чтение']];
 const VIEWS = { start, shelves, asks: asksList, ask, blot: blotView, mine, quiz: quizView, mark, add, share: shareView };
 const keep = () => { const w = document.getElementById('walk'); if (w) scrolls = Object.fromEntries([...w.children].map((s) => [s.id, s.scrollTop])); const p = $app.querySelector('.page,.stage'); if (p) view.y = p.scrollTop; const l = $app.querySelector('.looks'); if (l) view.x = l.scrollLeft; const s = $app.querySelector('.sheet'); if (s) view.sy = s.scrollTop; };
+const tint = (c) => { const t = tg(); if (t && t.isVersionAtLeast('6.1') && tint.c !== c) try { tint.c = c; t.setHeaderColor(c); } catch (e) {} };
 function draw() {
+  if (view.n !== 'shelves') tint(view.n === 'quiz' && !quiz.res ? '#16172a' : '#e6e8ea');
   const bare = ['start', 'quiz', 'mark', 'add', 'share'].includes(view.n);
-  $app.innerHTML = VIEWS[view.n]() + (bare ? '' : `<nav aria-label="Разделы">${NAV.map(([k, t, d]) => `<button data-do="tab" data-id="${k}" aria-pressed="${k === view.n || (k === 'asks' && view.n === 'ask')}"><svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>${t}</button>`).join('')}</nav>`) + (sheet ? bookSheet() : '')
-    + (toast ? `<div class="toast" role="status">${blot(stageOf(count()))}<div><h2>${toast.h}</h2><p class="small">${toast.p}</p><button data-do="blot">Посмотреть на Кляксу</button></div></div>` : '') + (note ? `<div class="toast" role="alert"><p style="flex:1">${note}</p><button data-do="hush">Понятно</button></div>` : '');
+  $app.innerHTML = VIEWS[view.n]() + (bare ? '' : `<nav aria-label="Разделы"${view.n === 'shelves' ? ' class="n"' : ''}>${NAV.map(([k, t]) => `<button data-do="tab" data-id="${k}" aria-pressed="${k === view.n || (k === 'asks' && view.n === 'ask')}">${t}<svg width="10" height="13" viewBox="0 0 10 13" aria-hidden="true"><path d="M5 0C6 4 9.500 5.500 9.500 8.500A4.500 4.500 0 0 1 .5 8.500C.5 5.500 4 4 5 0Z" fill="currentColor"/></svg></button>`).join('')}</nav>`) + (sheet ? bookSheet() : '')
+    + (toast ? `<div class="toast" role="status">${blot(stageOf(count()), 'live', [0, -2, .12])}<div><h2>${toast.h}</h2><p class="small">${toast.p}</p><button data-do="blot">Посмотреть на Кляксу</button></div></div>` : '') + (note ? `<div class="toast" role="alert"><p style="flex:1">${note}</p><button data-do="hush">Понятно</button></div>` : '');
   const w = document.getElementById('walk'); if (w) { w.scrollLeft = era * w.clientWidth; [...w.children].forEach((s) => { s.scrollTop = scrolls[s.id] || 0; }); w.addEventListener('scroll', () => { const i = Math.round(w.scrollLeft / w.clientWidth); if (i !== era) { era = i; strip(); } }, { passive: true }); strip(); }
-  const p = $app.querySelector('.page,.stage'); if (p && view.y) p.scrollTop = view.y; const l = $app.querySelector('.looks'); if (l) l.scrollLeft = view.x ?? Math.max(0, stageOf(count()) * 82 - 130);
+  const p = $app.querySelector('.page,.stage'); if (p && view.y) p.scrollTop = view.y; const l = $app.querySelector('.looks'); if (l) l.scrollLeft = view.x ?? Math.max(0, stageOf(count()) * 74 - 130);
   const t = tg(); if (t && t.BackButton) { const need = sheet || past.length; need ? t.BackButton.show() : t.BackButton.hide(); }
 }
-const strip = () => { const s = $app.querySelector('.strip'); if (!s) return; [...s.children].forEach((b, i) => b.setAttribute('aria-pressed', i === era)); const b = s.children[era]; s.scrollTo({ left: b.offsetLeft - s.clientWidth / 2 + b.clientWidth / 2, behavior: 'auto' }); };
+const strip = () => { const s = $app.querySelector('.strip'); if (!s) return; $app.style.cssText = vars(ERAS[era].k); tint(STYLE[ERAS[era].k].wall); [...s.children].forEach((b, i) => b.setAttribute('aria-pressed', i === era)); const b = s.children[era]; s.scrollTo({ left: b.offsetLeft - s.clientWidth / 2 + b.clientWidth / 2, behavior: 'auto' }); };
 const setRead = (id, on) => { st.r = st.r.filter((x) => x !== id); if (on) { st.r.push(id); st.w = st.w.filter((x) => x !== id); } st.start = 1; save(); };
 const cheer = (title) => { const n = count(), grew = STEPS.includes(n) && n; toast = { h: grew ? NEWS[stageOf(n)] : 'Клякса впитала книгу', p: `«${esc(title)}», это уже ${kn(n)}. ${nextLine(n)}.` }; const t = tg(); if (t && t.HapticFeedback) try { t.HapticFeedback.notificationOccurred('success'); } catch (e) {} clearTimeout(timer); timer = setTimeout(() => { if (toast) { toast = null; const el = $app.querySelector('.toast'); if (el && !note) el.remove(); } }, 6000); };
 
@@ -172,7 +174,7 @@ const DO = {
   del: (d) => { keep(); st.o.splice(+d.i, 1); save(); draw(); },
   share: async () => { go('share'); const v = view; try { v.url = await makeShot(); } catch (e) { note = 'Картинка не нарисовалась. Попробуй ещё раз.'; back(); return; } if (view === v) draw(); },
   send: async () => { const f = new File([shot], 'klyaksa.png', { type: 'image/png' }); try { if (!navigator.canShare || !navigator.canShare({ files: [f] })) throw 0; await navigator.share({ files: [f] }); } catch (e) { if (e && e.name === 'AbortError') return; note = 'Здесь отправить кнопкой нельзя. Подержи палец на картинке и выбери «Сохранить» или «Переслать».'; draw(); } },
-  invite: () => { const u = 'https://t.me/share/url?url=' + encodeURIComponent('https://t.me/' + BOT) + '&text=' + encodeURIComponent('Моя Клякса впитала ' + knAcc(count()) + '. А твоя?'); const t = tg(); t ? t.openTelegramLink(u) : open(u); },
+  invite: () => { const u = 'https://t.me/share/url?url=' + encodeURIComponent('https://t.me/' + BOT) + '&text=' + encodeURIComponent(count() ? 'Моя Клякса впитала ' + knAcc(count()) + '. А твоя?' : 'Библиотека мировой классики. Читай и расти свою Кляксу.'); const t = tg(); t ? t.openTelegramLink(u) : open(u); },
 };
 $app.addEventListener('click', (e) => { const b = e.target.closest('[data-do]'); if (!b) return; if (b.type !== 'submit' || b.dataset.do) e.preventDefault(); DO[b.dataset.do](b.dataset, b); });
 $app.addEventListener('input', (e) => { if (e.target.id === 'find') { find = e.target.value; document.getElementById('rows').innerHTML = markRows(); } });
@@ -189,8 +191,8 @@ const boot = async () => {
   const l = local.get(); if (l) st = l; if (!st.start) view = { n: 'start' }; draw();
   if (!inTg) return;
   await new Promise((r) => { const s = document.createElement('script'); s.src = 'https://telegram.org/js/telegram-web-app.js'; s.onload = r; s.onerror = r; setTimeout(r, 6000); document.head.append(s); });
-  if (!(window.Telegram && Telegram.WebApp)) return; window.__tg = true; const t = tg();
-  try { t.ready(); t.expand(); if (t.isVersionAtLeast('6.1')) { t.setHeaderColor('#14121f'); t.setBackgroundColor('#1d1a33'); t.BackButton.onClick(back); } if (t.isVersionAtLeast('7.7')) t.disableVerticalSwipes(); } catch (e) {}
+  if (!(window.Telegram && Telegram.WebApp)) return; window.__tg = true; const t = tg(); tint.c = 0;
+  try { t.ready(); t.expand(); if (t.isVersionAtLeast('6.1')) { t.setBackgroundColor('#e6e8ea'); t.BackButton.onClick(back); } if (t.isVersionAtLeast('7.7')) t.disableVerticalSwipes(); } catch (e) {}
   if (!t.isVersionAtLeast('6.9')) return;
   // если облако не ответило, ничего в него не пишем, чтобы не затереть старые отметки
   try { const before = st.t, d = await cloud.get(); cloudOk = true; if (d && d.t > st.t) { st = d; local.set(st); if (view.n === 'start' && st.start) view = { n: 'shelves' }; keep(); draw(); } else if (st.t && (!d || before >= d.t)) save(); } catch (e) { cloudOk = false; }
